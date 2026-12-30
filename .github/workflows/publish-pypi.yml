@@ -1,11 +1,12 @@
 name: Publish to PyPI
 
 on:
-  release:
-    types: [published]
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: read
 
 jobs:
   pypi-publish:
@@ -15,11 +16,14 @@ jobs:
       name: pypi
       url: https://pypi.org/p/dapodik-sdk
     permissions:
+      contents: read
       # Wajib untuk Trusted Publishing (OIDC) ke PyPI
       id-token: write
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
