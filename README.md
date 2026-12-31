@@ -181,6 +181,7 @@ for batch in client.iterate_peserta_didik(limit=100):
 | **`/getMataPelajaran`** | `client.get_mata_pelajaran(sem)` | `client.mata_pelajaran()` | Referensi mata pelajaran nasional |
 | **`/getMatevNilai`** | `client.get_matev_nilai(sem)` | `client.matev_nilai()` | Referensi mata evaluasi nilai |
 | **`/postNilai`** | `client.post_nilai(body, table)` | - | Pengiriman nilai rapor (HTTP POST) |
+| **`/postNilai` (Batch)** | `client.post_nilai_batch(rows, chunk_size=50, concurrency=2, retries=2)` | - | Pengiriman nilai rapor cepat per chunk dengan thread pool & retry |
 | **`/postMatevRapor`** | `client.post_matev_rapor(body)` | - | Pengiriman mata evaluasi (HTTP POST)|
 
 ---
