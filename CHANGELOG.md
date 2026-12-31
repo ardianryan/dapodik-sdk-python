@@ -6,6 +6,13 @@ Format changelog ini mengacu pada [Keep a Changelog](https://keepachangelog.com/
 
 ---
 
+## [1.2.0] - 2026-12-31
+
+### Ditambahkan
+- **`post_nilai_batch()`**: Helper pengiriman nilai e-Rapor secara batch/chunked dengan `ThreadPoolExecutor` (concurrency terbatas 1–4), auto-retry error sementara, dan callback `on_progress`.
+
+---
+
 ## [1.1.0] - 2026-09-08
 
 ### Ditambahkan

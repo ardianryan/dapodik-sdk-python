@@ -173,6 +173,26 @@ class TestDapodikClient(unittest.TestCase):
         alias_res = self.client.prasarana()
         self.assertEqual(alias_res.first["id_tanah"], "t-1")
 
+    @patch("urllib.request.urlopen")
+    def test_post_nilai_batch(self, mock_urlopen):
+        mock_resp = MagicMock()
+        mock_resp.getcode.return_value = 200
+        mock_resp.read.return_value = json.dumps({"status": "success"}).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        mock_urlopen.return_value = mock_resp
+
+        summary = self.client.post_nilai_batch(
+            [{"n": 1}, {"n": 2}, {"n": 3}, {"n": 4}, {"n": 5}],
+            chunk_size=2,
+            concurrency=2,
+            semester_id="20261",
+        )
+        self.assertEqual(summary["total_rows"], 5)
+        self.assertEqual(summary["chunks_total"], 3)
+        self.assertEqual(summary["chunks_succeeded"], 3)
+        self.assertEqual(summary["chunks_failed"], 0)
+        self.assertEqual(mock_urlopen.call_count, 3)
+
 
 if __name__ == "__main__":
     unittest.main()

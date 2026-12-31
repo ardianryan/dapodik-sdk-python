@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Dict, Generator, List, Optional, Union
 
 from dapodik.errors import (
@@ -214,6 +215,75 @@ class DapodikClient:
         p = dict(params)
         p["table"] = table
         return self.post("postNilai", body, **p)
+
+    def post_nilai_batch(
+        self,
+        rows: List[Dict[str, Any]],
+        chunk_size: int = 50,
+        concurrency: int = 2,
+        retries: int = 2,
+        table: str = "rapor",
+        on_progress: Optional[Callable[[int, int, int, bool], None]] = None,
+        **params: Any,
+    ) -> Dict[str, Any]:
+        """Mengirim nilai rapor secara batch/chunked dengan concurrency terbatas dan auto-retry."""
+        chunk_size = max(1, min(int(chunk_size), 200))
+        concurrency = max(1, min(int(concurrency), 4))
+        retries = max(0, min(int(retries), 5))
+
+        if not rows:
+            return {
+                "total_rows": 0,
+                "chunk_size": chunk_size,
+                "chunks_total": 0,
+                "chunks_succeeded": 0,
+                "chunks_failed": 0,
+                "errors": [],
+            }
+
+        chunks = [rows[i : i + chunk_size] for i in range(0, len(rows), chunk_size)]
+        total_chunks = len(chunks)
+
+        def _send_one(idx: int, batch: List[Dict[str, Any]]) -> tuple[int, bool, str]:
+            last_err = ""
+            for attempt in range(retries + 1):
+                try:
+                    self.post_nilai(batch, table=table, **params)
+                    return idx, True, ""
+                except DapodikAuthError as exc:
+                    return idx, False, str(exc)
+                except DapodikError as exc:
+                    last_err = str(exc)
+                    if attempt < retries:
+                        time.sleep((attempt + 1) * 0.3)
+            return idx, False, last_err
+
+        succeeded = 0
+        failed = 0
+        errors: List[Dict[str, Any]] = []
+        completed = 0
+
+        with ThreadPoolExecutor(max_workers=min(concurrency, total_chunks)) as pool:
+            futures = [pool.submit(_send_one, i, chunk) for i, chunk in enumerate(chunks)]
+            for fut in as_completed(futures):
+                idx, ok, err_msg = fut.result()
+                completed += 1
+                if ok:
+                    succeeded += 1
+                else:
+                    failed += 1
+                    errors.append({"chunk_index": idx, "error": err_msg})
+                if on_progress:
+                    on_progress(completed, total_chunks, idx, ok)
+
+        return {
+            "total_rows": len(rows),
+            "chunk_size": chunk_size,
+            "chunks_total": total_chunks,
+            "chunks_succeeded": succeeded,
+            "chunks_failed": failed,
+            "errors": errors,
+        }
 
     # Auto-Pagination & Streaming Generators
 
